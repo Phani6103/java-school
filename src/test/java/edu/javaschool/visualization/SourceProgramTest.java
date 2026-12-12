@@ -62,4 +62,13 @@ class SourceProgramTest {
             Files.delete(other);
         }
     }
+
+    @Test
+    void explainsMissingSelectedSource() {
+        Path source = workspace.resolve("missing/Reference.java");
+        var error = assertThrows(IllegalArgumentException.class,
+                () -> SourceProgram.compile(source, workspace, System.getProperty("java.class.path")));
+        assertTrue(error.getMessage().contains(source.toString()));
+        assertTrue(error.getMessage().contains("select its editor tab"));
+    }
 }

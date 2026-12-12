@@ -186,6 +186,7 @@ public class MapTypeDS {
         simpleMap.put("Norway", "Oslo");
         simpleMap.put("Norway", "Oslo"); // Duplicate
         simpleMap.put("USA", "Washington DC");
+        System.out.println(simpleMap.getClass().getName() + " " + simpleMap);
         System.out.println("--------------------------------------------------");
         return simpleMap.keySet().stream().toList();
     }

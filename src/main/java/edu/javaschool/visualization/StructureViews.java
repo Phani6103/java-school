@@ -9,6 +9,7 @@ import java.util.Set;
 
 /** Displays detached object snapshots without querying the running VM. */
 final class StructureViews {
+    private final AnimationDiagram animation = new AnimationDiagram();
     private final JTree objects = tree();
     private final JTree lists = tree();
     private final JTree trees = tree();
@@ -18,13 +19,15 @@ final class StructureViews {
     private final StructureDiagram arrayDiagram = new StructureDiagram(DiagramModel.Kind.ARRAY);
 
     void addTabs(JTabbedPane tabs) {
+        tabs.addTab("Memory", new JScrollPane(animation));
         tabs.addTab("Objects", new JScrollPane(objects));
         tabs.addTab("List", structureTab(listDiagram, lists));
         tabs.addTab("Tree", structureTab(treeDiagram, trees));
         tabs.addTab("Arrays", structureTab(arrayDiagram, arrays));
     }
 
-    void show(List<ValueSnapshot> values) {
+    void show(List<ValueSnapshot> values, String threadName) {
+        animation.showSnapshot(values, threadName);
         DefaultMutableTreeNode all = new DefaultMutableTreeNode("Stack variables and objects");
         DefaultMutableTreeNode list = new DefaultMutableTreeNode("Lists");
         DefaultMutableTreeNode tree = new DefaultMutableTreeNode("Binary trees (left / right)");

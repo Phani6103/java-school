@@ -48,7 +48,8 @@ public class MapTypeDSTest {
         assertTrue(output.contains("--- TreeMap Demonstration ---"), output::toString);
         String mapLine = extractMapLine(output, "java.util.TreeMap");
         assertEquals(
-                List.of("Austria=Wien", "England=London", "India=New Dehli", "Norway=Oslo", "USA=Washington DC"),
+                List.of("Austria=Wien", "England=London", "France=Paris", "Germany=Berlin", "India=New Dehli",
+                        "Italy=null", "Norway=Oslo", "USA=Washington DC"),
                 parseEntries(mapLine, "java.util.TreeMap"));
     }
 
@@ -59,7 +60,8 @@ public class MapTypeDSTest {
         assertTrue(output.contains("--- Map (TreeMap implementation) Demonstration ---"), output::toString);
         String mapLine = extractMapLine(output, "java.util.TreeMap");
         assertEquals(
-                List.of("Austria=Wien", "England=London", "India=New Dehli", "Norway=Oslo", "USA=Washington DC"),
+                List.of("Austria=Wien", "England=London", "France=Paris", "Germany=Berlin", "India=New Dehli",
+                        "Italy=null", "Norway=Oslo", "USA=Washington DC"),
                 parseEntries(mapLine, "java.util.TreeMap"));
     }
 
@@ -70,7 +72,8 @@ public class MapTypeDSTest {
         assertTrue(output.contains("--- LinkedHashMap Demonstration ---"), output::toString);
         String mapLine = extractMapLine(output, "java.util.LinkedHashMap");
         assertEquals(
-                List.of("England=London", "India=New Dehli", "Austria=Wien", "Norway=Oslo", "USA=Washington DC"),
+                List.of("null=Null Value", "Italy=null", "England=London", "Germany=Berlin", "France=Paris",
+                        "India=New Dehli", "Austria=Wien", "Norway=Oslo", "USA=Washington DC"),
                 parseEntries(mapLine, "java.util.LinkedHashMap"));
     }
 
@@ -81,7 +84,8 @@ public class MapTypeDSTest {
         assertTrue(output.contains("--- Map (LinkedHashMap implementation) Demonstration ---"), output::toString);
         String mapLine = extractMapLine(output, "java.util.LinkedHashMap");
         assertEquals(
-                List.of("England=London", "India=New Dehli", "Austria=Wien", "Norway=Oslo", "USA=Washington DC"),
+                List.of("null=Null Value", "Italy=null", "England=London", "Germany=Berlin", "France=Paris",
+                        "India=New Dehli", "Austria=Wien", "Norway=Oslo", "USA=Washington DC"),
                 parseEntries(mapLine, "java.util.LinkedHashMap"));
     }
 

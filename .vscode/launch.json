@@ -3,11 +3,25 @@
     "configurations": [
         {
             "type": "java",
+            "name": "ExecutorServiceDemo",
+            "request": "launch",
+            "mainClass": "edu.javaschool.visualization.ExecutorServiceDemo",
+            "projectName": "edu.javaschool-core_concepts"
+        },
+        {
+            "type": "java",
             "name": "Visualize current Java file",
             "request": "launch",
             "mainClass": "edu.javaschool.visualization.LiveTracer",
             "cwd": "${workspaceFolder}",
-            "args": ["--source=${file}"],
+            "classPaths": [
+                "${workspaceFolder}/target/visualizer-classes",
+                "$Runtime",
+                "!${workspaceFolder}/target/classes"
+            ],
+            "args": [
+                "--source=${file}"
+            ],
             "preLaunchTask": "Build Java visualizer"
         }
     ]

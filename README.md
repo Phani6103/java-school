@@ -101,31 +101,58 @@ show the currently executing thread.
    before the build. The visualizer compiles the active file into a temporary
    directory and starts paused at the first line. Click **Next** or **Play**
    when you are ready.
+   The visualizer uses the currently selected editor tab, not the most recently
+   edited file. If a Java library tab such as `Reference.java` is selected,
+   switch back to your own `.java` file before pressing **F5**.
 5. In the **Java School Live Tracer** window:
    - Click **Pause**, then **Previous** or **Next** to inspect recorded steps.
      **Latest** returns to the most recent step. **Play** replays recorded
      steps and then continues the live program; the slider controls its speed.
-   - Choose **Objects**, **List**, **Tree**, **Arrays**, **Chart**, or
-     **Output (live)** on the right. List, Tree, and Arrays open as diagrams;
-     select **Details** within those tabs for expandable fields. The Counter has
-     no list or tree, so those views will be empty. Try
+     The delay in milliseconds is shown beside the slider.
+   - The default **Animation** tab shows a lane for the main thread and for
+     each other thread with recorded source steps. Each card is a source line
+     observed by the debugger; the highlighted card is the selected step.
+     During playback, a dot moves to the next recorded step. Scroll to explore
+     earlier steps, and hover over a card to read its full source line.
+     Try [ExecutorServiceDemo.java](src/main/java/edu/javaschool/visualization/ExecutorServiceDemo.java)
+     to see the main and pool threads. A worker lane appears once a source step
+     is recorded for it. The end marker means the trace has ended.
+   - **Variables** shows locals at the selected step. **Memory** shows object
+     and array references; an `@400` or `#400` label is an object identity in
+     that debug session, not a variable value or number of threads. The other
+     tabs remain available: **Objects**, **List**, **Tree**, **Arrays**,
+     **Chart**, and **Output (live)**. List, Tree, and Arrays open as diagrams;
+     select **Details** within those tabs for expandable fields.
+     The Counter has no list or tree, so those specialized views will be empty. Try
      [LinkedListPlayground.java](src/main/java/edu/javaschool/visualization/LinkedListPlayground.java),
      [BinaryTreePlayground.java](src/main/java/edu/javaschool/visualization/BinaryTreePlayground.java),
      or [TwoSum.java](questions/arrays/TwoSum.java) to see the other views.
 
-The status shows the thread and method. The table shows locals and, when
+The status shows playback state, thread, method, and source line. Generated
+frames without a source line are skipped. The table shows locals and, when
 available, object fields such as `this.count`; the chart plots numeric values.
 The highlighted line is the next line to execute. The output pane shows
 `System.out` output once the program prints it. Close the window to stop.
+
+The animation's arrows mean **next observed source step**. They do not prove
+which thread created a task, that a task completed, or that one thread waited
+for another. Java library and native code are not stepped line by line, and
+thread scheduling can differ between runs. The debugger itself also changes
+timing. Threads that have no recorded user-code step do not appear.
 
 **Previous is replay, not reverse execution**: it displays recorded values and
 does not undo code, output, or external effects. The debuggee remains at its
 latest live step. The output tab always shows live output, even during replay.
 The most recent 2,000 steps are retained, including after the program finishes;
 older steps are discarded. Snapshots show variables from the captured call
-stack, not the entire heap. To keep them bounded, they capture up to 120 values,
-8 levels deep, and 20 array elements or object fields per value. Strings are
-truncated after 256 characters.
+stack of the thread at the current step, not the entire heap or all threads at
+once. To keep them bounded, they capture up to 120 values, 8 levels deep, and
+20 array elements or object fields per value. Strings are truncated after 256
+characters. Local variables are captured before deeper object fields, and
+omitted fields or elements are marked. The Memory tab can show ordinary
+objects, including captured Java library fields, but it cannot explain the
+behavior of every API. Static and synthetic fields are not captured, and Java library code is
+not stepped line by line. Large object graphs may reach the snapshot limits.
 
 The List view shows standard `ArrayList` elements and nodes with a `next` field;
 Tree recognizes `left` and
@@ -141,7 +168,8 @@ data-structure diagrams, flowcharts, and memory views.
 The green triangle in **Run and Debug** launches this configuration; the
 ordinary Java run button above `main` runs normally without LiveTracer. If the
 build fails, inspect the VS Code terminal for errors. The pre-launch Maven
-build also checks the project's regular source files; fix compilation errors
+build writes visualizer classes separately from VS Code's Java builder and
+also checks the project's regular source files; fix compilation errors
 there before launching. Temporary compilation disables annotation processors.
 Project dependencies and classes on the Maven runtime classpath are available;
 for sibling source files in packages, use the usual package directory layout.

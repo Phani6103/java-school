@@ -2,6 +2,7 @@ package edu.javaschool.visualization;
 
 import java.awt.GraphicsEnvironment;
 import java.nio.file.Path;
+import javax.swing.JOptionPane;
 
 /** Entry point for the line-by-line visualizer. */
 public class LiveTracer {
@@ -23,7 +24,15 @@ public class LiveTracer {
         }
         String classpath = System.getProperty("java.class.path");
         if (selectedSource != null) {
-            try (SourceProgram program = SourceProgram.compile(selectedSource, Path.of(""), classpath)) {
+            SourceProgram compiled;
+            try {
+                compiled = SourceProgram.compile(selectedSource, Path.of(""), classpath);
+            } catch (IllegalArgumentException e) {
+                if (!console) JOptionPane.showMessageDialog(null, e.getMessage(),
+                        "Could not start visualizer", JOptionPane.ERROR_MESSAGE);
+                throw e;
+            }
+            try (SourceProgram program = compiled) {
                 run(program.mainClass(), program.classpath(classpath), selectedSource, delay, console, autoPlay);
             }
         } else {

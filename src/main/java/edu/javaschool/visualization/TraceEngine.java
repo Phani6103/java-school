@@ -11,7 +11,7 @@ import java.util.*;
 /** Runs a class in a child JVM and reports every executed source line (with local variables) via JDI. */
 public class TraceEngine {
 
-    public record Step(int number, String threadName, String className, String method, int line, int depth,
+    public record Step(int number, long threadId, String threadName, String className, String method, int line, int depth,
                        Map<String, String> locals, Map<String, Double> numbers,
                        List<ValueSnapshot> values) {}
 
@@ -80,7 +80,9 @@ public class TraceEngine {
                     } else if (event instanceof StepEvent se) {
                         vm.eventRequestManager().deleteEventRequest(se.request());
                         requestStep(vm, se.thread());
-                        listener.onStep(describe(++counter, se.thread(), listener.wantsSnapshots()));
+                        if (se.location().lineNumber() > 0) {
+                            listener.onStep(describe(++counter, se.thread(), listener.wantsSnapshots()));
+                        }
                     } else if (event instanceof ThreadStartEvent start) {
                         requestStep(vm, start.thread());
                     } else if (event instanceof VMDeathEvent || event instanceof VMDisconnectEvent) {
@@ -131,7 +133,7 @@ public class TraceEngine {
             locals.put("(debug information)", "Local variable information unavailable");
         }
         addObjectFields("this", frame.thisObject(), locals, numbers);
-        return new Step(number, thread.name(), loc.declaringType().name(), loc.method().name(), loc.lineNumber(),
+        return new Step(number, thread.uniqueID(), thread.name(), loc.declaringType().name(), loc.method().name(), loc.lineNumber(),
                 thread.frameCount(), Collections.unmodifiableMap(new LinkedHashMap<>(locals)),
                 Collections.unmodifiableMap(new LinkedHashMap<>(numbers)),
                 captureValues ? ValueSnapshot.capture(thread) : List.of());

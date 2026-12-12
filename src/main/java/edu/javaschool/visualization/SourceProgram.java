@@ -12,6 +12,7 @@ import javax.tools.ToolProvider;
 import java.io.IOException;
 import java.io.StringWriter;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -31,9 +32,16 @@ final class SourceProgram implements AutoCloseable {
 
     static SourceProgram compile(Path source, Path workspace, String classpath) throws IOException {
         Path root = workspace.toRealPath();
-        Path file = source.toRealPath();
+        Path file;
+        try {
+            file = source.toRealPath();
+        } catch (NoSuchFileException e) {
+            throw new IllegalArgumentException("The selected source file could not be found: " + source
+                    + "\nOpen a Java file inside this workspace and select its editor tab before starting the visualizer.", e);
+        }
         if (!file.startsWith(root) || !Files.isRegularFile(file) || !file.toString().endsWith(".java")) {
-            throw new IllegalArgumentException("Select a Java source file inside the workspace: " + source);
+            throw new IllegalArgumentException("Select a Java source file inside the workspace: " + source
+                    + "\nOpen its editor tab before starting the visualizer.");
         }
 
         JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();

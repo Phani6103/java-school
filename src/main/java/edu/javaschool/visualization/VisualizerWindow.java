@@ -29,6 +29,7 @@ final class VisualizerWindow implements TraceEngine.Listener {
     private final TraceEngine engine;
     private final PlaybackControl playback;
     private final TraceHistory history = new TraceHistory(HISTORY_LIMIT);
+    private final ThreadFlowView flow = new ThreadFlowView();
     private final StructureViews structures = new StructureViews();
     private final JTextArea source;
     private final JTextArea output = new JTextArea();
@@ -46,6 +47,8 @@ final class VisualizerWindow implements TraceEngine.Listener {
     private int chartStep = -1;
     private boolean playing;
     private boolean finished;
+    private long mainThreadId;
+    private String mainThreadName;
 
     VisualizerWindow(String target, Path sourceFile, TraceEngine engine, int delay) throws Exception {
         this.target = target;
@@ -62,10 +65,12 @@ final class VisualizerWindow implements TraceEngine.Listener {
             source.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 13));
             output.setEditable(false);
             output.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
+            JLabel delayValue = new JLabel(speed.getValue() + " ms");
             replayTimer = new Timer(Math.max(1, speed.getValue()), event -> advanceReplay());
             speed.addChangeListener(event -> {
                 playback.setDelayMillis(speed.getValue());
                 replayTimer.setDelay(Math.max(1, speed.getValue()));
+                delayValue.setText(speed.getValue() + " ms");
             });
             previous.addActionListener(event -> {
                 pause();
@@ -101,17 +106,21 @@ final class VisualizerWindow implements TraceEngine.Listener {
             bar.add(latest);
             bar.add(new JLabel("Delay per step (ms):"));
             bar.add(speed);
-            bar.add(status);
+            bar.add(delayValue);
+            JPanel controls = new JPanel(new BorderLayout());
+            controls.add(bar, BorderLayout.NORTH);
+            controls.add(status, BorderLayout.SOUTH);
 
             JTabbedPane views = new JTabbedPane();
+            views.addTab("Animation", flow);
+            views.addTab("Variables", new JScrollPane(new JTable(vars)));
             structures.addTabs(views);
             views.addTab("Chart", new ChartPanel(ChartFactory.createXYLineChart(
                     "Numeric variables per step", "step", "value", dataset)));
             views.addTab("Output (live)", new JScrollPane(output));
-            JSplitPane right = new JSplitPane(JSplitPane.VERTICAL_SPLIT, new JScrollPane(new JTable(vars)), views);
-            JSplitPane content = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, new JScrollPane(source), right);
+            JSplitPane content = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, new JScrollPane(source), views);
             JPanel top = new JPanel(new BorderLayout());
-            top.add(bar, BorderLayout.NORTH);
+            top.add(controls, BorderLayout.NORTH);
             top.add(content, BorderLayout.CENTER);
 
             JFrame frame = new JFrame("Java School Live Tracer - " + target);
@@ -120,6 +129,7 @@ final class VisualizerWindow implements TraceEngine.Listener {
                 @Override
                 public void windowClosed(WindowEvent event) {
                     replayTimer.stop();
+                    flow.stop();
                     playback.close();
                     engine.stop();
                 }
@@ -128,7 +138,6 @@ final class VisualizerWindow implements TraceEngine.Listener {
             frame.setSize(1300, 800);
             frame.setVisible(true);
             content.setDividerLocation(600);
-            right.setDividerLocation(200);
             updateButtons();
             if (autoPlay) start();
         });
@@ -141,6 +150,10 @@ final class VisualizerWindow implements TraceEngine.Listener {
     public void onStep(TraceEngine.Step step) {
         try {
             SwingUtilities.invokeAndWait(() -> {
+                if (history.isEmpty()) {
+                    mainThreadId = step.threadId();
+                    mainThreadName = step.threadName();
+                }
                 int displayedStep = history.isEmpty() ? -1 : history.current().number();
                 history.add(step);
                 if (displayedStep != history.current().number()) render();
@@ -208,12 +221,11 @@ final class VisualizerWindow implements TraceEngine.Listener {
 
     private void render() {
         TraceEngine.Step step = history.current();
-        String mode = history.canNext() ? "REPLAY" : finished ? "FINISHED" : "LIVE";
-        status.setText(mode + " | step " + step.number() + " | " + step.threadName()
-                + " | " + step.className() + "." + step.method() + ":" + step.line());
+        flow.showSteps(history.throughCurrent(), mainThreadId, mainThreadName, target, lines,
+                finished && !history.canNext(), speed.getValue());
         vars.setRowCount(0);
         step.locals().forEach((key, value) -> vars.addRow(new Object[]{key, value}));
-        structures.show(step.values());
+        structures.show(step.values(), step.threadName());
         updateChart(step);
         try {
             var highlighter = source.getHighlighter();
@@ -264,5 +276,27 @@ final class VisualizerWindow implements TraceEngine.Listener {
         previous.setEnabled(history.canPrevious());
         next.setEnabled(!playing && !history.isEmpty() && (history.canNext() || !finished));
         latest.setEnabled(!history.isEmpty() && history.canNext());
+        if (!history.isEmpty()) {
+            String mode = history.canNext() ? (playing ? "REPLAYING" : "REPLAY PAUSED")
+                    : finished ? "FINISHED" : playing ? "PLAYING" : "PAUSED";
+            TraceEngine.Step step = history.current();
+            status.setText(statusText(step, mode, target));
+            status.setToolTipText(step.className() + "." + step.method() + ":" + step.line());
+        }
+    }
+
+    static String statusText(TraceEngine.Step step, String mode, String target) {
+        String className = step.className();
+        String shortName = className.substring(className.lastIndexOf('.') + 1);
+        String method = step.method();
+        int lastDollar = method.lastIndexOf('$');
+        if (method.startsWith("lambda$") && lastDollar > "lambda$".length()) {
+            method = "lambda in " + method.substring("lambda$".length(), lastDollar);
+        }
+        boolean sameSource = className.equals(target) || className.startsWith(target + "$");
+        return mode + " | Step " + step.number() + " | Thread: " + step.threadName()
+                + (mode.equals("FINISHED") ? " | Last recorded: " : " | Next: ")
+                + shortName + "." + method + " (line " + step.line() + ")"
+                + (sameSource ? "" : " - source not shown");
     }
 }

@@ -9,7 +9,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class TraceHistoryTest {
     private TraceEngine.Step step(int number) {
-        return new TraceEngine.Step(number, "main", "Example", "main", number, 1, Map.of(), Map.of(), List.of());
+        return new TraceEngine.Step(number, 1, "main", "Example", "main", number, 1, Map.of(), Map.of(), List.of());
     }
 
     @Test

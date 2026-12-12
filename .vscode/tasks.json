@@ -5,7 +5,12 @@
             "label": "Build Java visualizer",
             "type": "process",
             "command": "mvn",
-            "args": ["-q", "-DskipTests", "compile"],
+            "args": [
+                "-q",
+                "-DskipTests",
+                "-Dmaven.compiler.outputDirectory=${workspaceFolder}/target/visualizer-classes",
+                "compile"
+            ],
             "options": {
                 "cwd": "${workspaceFolder}"
             },

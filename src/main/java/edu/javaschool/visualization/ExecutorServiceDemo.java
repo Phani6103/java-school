@@ -1,12 +1,14 @@
 package edu.javaschool.visualization;
 
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
 public class ExecutorServiceDemo {
+
     public static void main(String[] args) throws InterruptedException, ExecutionException {
         System.out.println("=== Try-with-resources ===");
         try (ExecutorService executor = Executors.newFixedThreadPool(2)) {
@@ -20,6 +22,8 @@ public class ExecutorServiceDemo {
         } finally {
             executor.shutdown();
         }
+
+        demonstrateCompletableFutureErrorHandling();
     }
 
     private static void compareSubmissionMethods(ExecutorService executor)
@@ -37,5 +41,35 @@ public class ExecutorServiceDemo {
             return "Result from supplyAsync";
         }, executor).thenApply(String::toUpperCase);
         System.out.println("supplyAsync() returns CompletableFuture; chained result: " + supplyAsyncTask.get());
+    }
+
+    private static void demonstrateCompletableFutureErrorHandling() {
+        System.out.println("=== CompletableFuture error handling ===");
+        CompletableFuture<String> failedTask =
+                CompletableFuture.failedFuture(new IllegalArgumentException("Invalid input"));
+
+        String recovered = failedTask.exceptionally(error -> {
+            System.out.println("exceptionally() saw: " + error.getMessage());
+            return "Fallback value";
+        }).join();
+        System.out.println("exceptionally() recovers with a fallback: " + recovered);
+
+        String handled = failedTask.handle((value, error) -> {
+            if (error != null) {
+                System.out.println("handle() saw: " + error.getMessage());
+                return "Handled failure";
+            }
+            return value;
+        }).join();
+        System.out.println("handle() returns a value for either outcome: " + handled);
+
+        try {
+            failedTask.whenComplete((value, error) ->
+                    System.out.println("whenComplete() observes failure: " + error.getMessage())
+            ).join();
+        } catch (CompletionException error) {
+            System.out.println("whenComplete() does not recover; the future still failed: "
+                    + error.getCause().getMessage());
+        }
     }
 }
