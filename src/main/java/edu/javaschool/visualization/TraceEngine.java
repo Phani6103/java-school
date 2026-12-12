@@ -11,7 +11,7 @@ import java.util.*;
 /** Runs a class in a child JVM and reports every executed source line (with local variables) via JDI. */
 public class TraceEngine {
 
-    public record Step(int number, String className, String method, int line, int depth,
+    public record Step(int number, String threadName, String className, String method, int line, int depth,
                        Map<String, String> locals, Map<String, Double> numbers) {}
 
     public interface Listener {
@@ -24,22 +24,35 @@ public class TraceEngine {
     private static final int MAX_ELEMENTS = 20;
 
     private volatile boolean stopped;
+    private volatile VirtualMachine virtualMachine;
 
-    public void stop() { stopped = true; }
+    public void stop() {
+        stopped = true;
+        VirtualMachine vm = virtualMachine;
+        if (vm != null) {
+            try {
+                vm.exit(0);
+            } catch (VMDisconnectedException ignored) {
+                // The debuggee may already have exited.
+            }
+        }
+    }
 
     public void run(String mainClass, String classpath, Listener listener) throws Exception {
         LaunchingConnector connector = Bootstrap.virtualMachineManager().defaultConnector();
         Map<String, Connector.Argument> args = connector.defaultArguments();
         args.get("main").setValue(mainClass);
-        args.get("options").setValue("-cp " + classpath);
+        args.get("options").setValue("-cp \"" + classpath.replace("\"", "\\\"") + "\"");
         VirtualMachine vm = connector.launch(args);
+        virtualMachine = vm;
 
-        pump(vm.process().getInputStream(), listener);
-        pump(vm.process().getErrorStream(), listener);
+        Thread stdout = pump(vm.process().getInputStream(), listener);
+        Thread stderr = pump(vm.process().getErrorStream(), listener);
 
         ClassPrepareRequest prepare = vm.eventRequestManager().createClassPrepareRequest();
         prepare.addClassFilter(mainClass);
         prepare.enable();
+        ThreadStartRequest threadStart = vm.eventRequestManager().createThreadStartRequest();
 
         int counter = 0;
         try {
@@ -47,7 +60,11 @@ public class TraceEngine {
             while (!stopped && (set = vm.eventQueue().remove()) != null) {
                 for (Event event : set) {
                     if (event instanceof ClassPrepareEvent cpe) {
-                        Method main = cpe.referenceType().methodsByName("main").get(0);
+                        Method main = cpe.referenceType().methodsByName("main", "([Ljava/lang/String;)V").stream()
+                                .filter(method -> method.isPublic() && method.isStatic())
+                                .findFirst()
+                                .orElseThrow(() -> new IllegalArgumentException(
+                                        mainClass + " must have public static void main(String[] args)."));
                         BreakpointRequest bp = vm.eventRequestManager()
                                 .createBreakpointRequest(main.allLineLocations().get(0));
                         bp.addThreadFilter(cpe.thread());
@@ -55,12 +72,15 @@ public class TraceEngine {
                         prepare.disable();
                     } else if (event instanceof BreakpointEvent be) {
                         vm.eventRequestManager().deleteEventRequest(be.request());
+                        threadStart.enable();
                         requestStep(vm, be.thread());
                         listener.onStep(describe(++counter, be.thread()));
                     } else if (event instanceof StepEvent se) {
                         vm.eventRequestManager().deleteEventRequest(se.request());
                         requestStep(vm, se.thread());
                         listener.onStep(describe(++counter, se.thread()));
+                    } else if (event instanceof ThreadStartEvent start) {
+                        requestStep(vm, start.thread());
                     } else if (event instanceof VMDeathEvent || event instanceof VMDisconnectEvent) {
                         return;
                     }
@@ -69,9 +89,14 @@ public class TraceEngine {
             }
         } catch (VMDisconnectedException ignored) {
         } finally {
-            if (stopped) {
-                try { vm.exit(0); } catch (Exception ignored) { }
+            try {
+                vm.exit(0);
+            } catch (VMDisconnectedException ignored) {
+                // Normal completion disconnects the VM first.
             }
+            virtualMachine = null;
+            stdout.join();
+            stderr.join();
             listener.onEnd();
         }
     }
@@ -93,6 +118,7 @@ public class TraceEngine {
             for (LocalVariable v : frame.visibleVariables()) {
                 Value value = frame.getValue(v);
                 locals.put(v.name(), format(value));
+                addObjectFields(v.name(), value, locals, numbers);
                 if (value instanceof IntegerValue || value instanceof LongValue
                         || value instanceof DoubleValue || value instanceof ShortValue
                         || value instanceof FloatValue || value instanceof ByteValue) {
@@ -100,9 +126,29 @@ public class TraceEngine {
                 }
             }
         } catch (AbsentInformationException ignored) {
+            locals.put("(debug information)", "Local variable information unavailable");
         }
-        return new Step(number, loc.declaringType().name(), loc.method().name(), loc.lineNumber(),
+        addObjectFields("this", frame.thisObject(), locals, numbers);
+        return new Step(number, thread.name(), loc.declaringType().name(), loc.method().name(), loc.lineNumber(),
                 thread.frameCount(), locals, numbers);
+    }
+
+    private void addObjectFields(String name, Value value, Map<String, String> locals,
+                                 Map<String, Double> numbers) {
+        if (!(value instanceof ObjectReference object) || value instanceof ArrayReference
+                || value instanceof StringReference || object.referenceType().name().startsWith("java.")) {
+            return;
+        }
+        for (Field field : object.referenceType().allFields()) {
+            if (field.isStatic() || field.isSynthetic()) continue;
+            Value fieldValue = object.getValue(field);
+            String fieldName = name + "." + field.name();
+            locals.put(fieldName, format(fieldValue));
+            if (fieldValue instanceof PrimitiveValue primitive && !(fieldValue instanceof BooleanValue)
+                    && !(fieldValue instanceof CharValue)) {
+                numbers.put(fieldName, primitive.doubleValue());
+            }
+        }
     }
 
     private String format(Value value) {
@@ -119,15 +165,18 @@ public class TraceEngine {
         return value.toString();
     }
 
-    private void pump(InputStream in, Listener listener) {
+    private Thread pump(InputStream in, Listener listener) {
         Thread t = new Thread(() -> {
             try (Reader r = new InputStreamReader(in)) {
                 char[] buf = new char[1024];
                 int n;
                 while ((n = r.read(buf)) > 0) listener.onOutput(new String(buf, 0, n));
-            } catch (IOException ignored) { }
+            } catch (IOException e) {
+                listener.onOutput("[Could not read program output: " + e.getMessage() + "]\n");
+            }
         }, "trace-output");
         t.setDaemon(true);
         t.start();
+        return t;
     }
 }

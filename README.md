@@ -80,16 +80,62 @@ Sonarqube in CICD pipelines
 JIT compilor
 JWT (JSON Web Token)
 
-## Live line-by-line visualization
+## Automatic playback with LiveTracer
 
-`edu.javaschool.visualization.LiveTracer` runs any `main` class in a child JVM through the JDK's debugger API (JDI) and shows each executed line in real time: source with the current line highlighted, local variables, program output, and a JFreeChart plot of numeric variables per step. Slow it down or speed it up with the delay slider.
+LiveTracer is a **separate window** from JavaWiz. It can step automatically and
+show the currently executing thread.
+
+### One-click playback from VS Code
+
+1. Open this repository as a folder in VS Code. JDK 25, Maven, and the Java
+   debugger extension are required.
+2. Open [TwoSum.java](questions/arrays/TwoSum.java), or create and open your own
+   `.java` file anywhere inside the repository. The file should contain a class
+   with the same name as the file and a `public static void main(String[] args)`
+   method.
+3. Click **Run and Debug** (the play/bug icon in the left activity bar). In the
+   dropdown at the top, choose **Visualize current Java file**. This selection
+   is normally remembered, so you only need to choose it once.
+4. With the Java file active in the editor, click the green **Start Debugging**
+   triangle beside that dropdown, or press **F5**. VS Code saves edited files
+   before the build. The visualizer compiles the active file into a temporary
+   directory and starts playback automatically.
+5. In the **Java School Live Tracer** window, click **Pause** to stop on the
+   next displayed step, **Next** for one step, or **Play** to resume. The
+   slider sets the delay between automatic steps; lower values are faster.
+
+The status shows the thread and method. The table shows locals and, when
+available, object fields such as `this.count`; the chart plots numeric values.
+The highlighted line is the next line to execute. The output pane shows
+`System.out` output once the program prints it. Close the window to stop.
+
+The green triangle in **Run and Debug** launches this configuration; the
+ordinary Java run button above `main` runs normally without LiveTracer. If the
+build fails, inspect the VS Code terminal for errors. The pre-launch Maven
+build also checks the project's regular source files; fix compilation errors
+there before launching. Temporary compilation disables annotation processors.
+Project dependencies and classes on the Maven runtime classpath are available;
+for sibling source files in packages, use the usual package directory layout.
+
+### Counter example
+
+Open [Counter.java](src/main/java/edu/javaschool/visualization/Counter.java) and
+use the same launch configuration. To make the first run short, change both
+`10000` loop limits to `3`; restore `10000` afterward to try the original code.
+The original 10,000-iteration loops produce tens of thousands of debugger
+steps, so even fast playback may take a long time. `count++` is **not atomic**:
+without debugging, the final result may be less than 20,000 due to a race.
+The debugger changes thread timing and can affect the result; don't use the
+visualized run to measure normal concurrency behavior.
+
+LiveTracer shows the selected file's source; calls into other classes are traced
+but their source is not shown. It traces the main thread and threads started
+after `main` begins, skips JDK internals, and does not provide an input box for
+interactive programs. For list/tree diagrams and stepping backward, use
+JavaWiz above.
+
+You can still launch the Counter from a terminal, starting paused:
 
 ```bash
-# GUI (default example: BubbleSortDemo)
-mvn compile exec:exec
-# any program of yours, custom delay
-mvn compile exec:exec -Dtrace.target=edu.javaschool.core_concepts.basic.Record -Dtrace.delay=200
-# text-only trace (works headless): add --console to the LiveTracer arguments
+mvn compile exec:exec -Dtrace.target=edu.javaschool.visualization.Counter
 ```
-
-Only classes you write are stepped; JDK internals are skipped. Programs need a `public static void main(String[])`.
