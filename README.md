@@ -1,3 +1,5 @@
+Requires JDK 25.
+
 Code Optimizations:
 Streams, ParallelSteams
 2. ConcurrentHashMap
