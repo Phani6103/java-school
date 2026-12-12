@@ -100,14 +100,39 @@ show the currently executing thread.
    triangle beside that dropdown, or press **F5**. VS Code saves edited files
    before the build. The visualizer compiles the active file into a temporary
    directory and starts playback automatically.
-5. In the **Java School Live Tracer** window, click **Pause** to stop on the
-   next displayed step, **Next** for one step, or **Play** to resume. The
-   slider sets the delay between automatic steps; lower values are faster.
+5. In the **Java School Live Tracer** window:
+   - Click **Pause**, then **Previous** or **Next** to inspect recorded steps.
+     **Latest** returns to the most recent step. **Play** replays recorded
+     steps and then continues the live program; the slider controls its speed.
+   - Choose **Objects**, **List**, **Tree**, **Arrays**, **Chart**, or
+     **Output (live)** on the right. Expand nodes using the arrows in each
+     structure view. The Counter has no list or tree, so those views will be
+     empty. Try [LinkedListPlayground.java](src/main/java/edu/javaschool/visualization/LinkedListPlayground.java),
+     [BinaryTreePlayground.java](src/main/java/edu/javaschool/visualization/BinaryTreePlayground.java),
+     or [TwoSum.java](questions/arrays/TwoSum.java) to see the other views.
 
 The status shows the thread and method. The table shows locals and, when
 available, object fields such as `this.count`; the chart plots numeric values.
 The highlighted line is the next line to execute. The output pane shows
 `System.out` output once the program prints it. Close the window to stop.
+
+**Previous is replay, not reverse execution**: it displays recorded values and
+does not undo code, output, or external effects. The debuggee remains at its
+latest live step. The output tab always shows live output, even during replay.
+The most recent 2,000 steps are retained, including after the program finishes;
+older steps are discarded. Snapshots show variables from the captured call
+stack, not the entire heap. To keep them bounded, they capture up to 120 values,
+8 levels deep, and 20 array elements or object fields per value. Strings are
+truncated after 256 characters.
+
+The List view shows standard `ArrayList` elements and nodes with a `next` field;
+Tree recognizes `left` and
+`right` fields. Values named `val`, `value`, `item`, `data`, or `key` appear
+in the node label.
+Arrays show indexed elements; standard `ArrayList` and `LinkedList` internals
+can also be inspected in Objects. These are expandable structural views, not
+JavaWiz's animated diagrams; other field names and structure types may not
+appear in List or Tree. Use JavaWiz for configurable data-structure diagrams.
 
 The green triangle in **Run and Debug** launches this configuration; the
 ordinary Java run button above `main` runs normally without LiveTracer. If the

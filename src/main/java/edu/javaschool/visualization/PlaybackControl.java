@@ -21,6 +21,7 @@ final class PlaybackControl {
 
     synchronized void pause() {
         playing = false;
+        pendingSteps = 0;
         notifyAll();
     }
 

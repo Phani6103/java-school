@@ -12,12 +12,14 @@ import java.util.*;
 public class TraceEngine {
 
     public record Step(int number, String threadName, String className, String method, int line, int depth,
-                       Map<String, String> locals, Map<String, Double> numbers) {}
+                       Map<String, String> locals, Map<String, Double> numbers,
+                       List<ValueSnapshot> values) {}
 
     public interface Listener {
         void onStep(Step step);
         void onOutput(String text);
         void onEnd();
+        default boolean wantsSnapshots() { return false; }
     }
 
     private static final String[] EXCLUDED = {"java.*", "javax.*", "jdk.*", "sun.*", "com.sun.*"};
@@ -74,11 +76,11 @@ public class TraceEngine {
                         vm.eventRequestManager().deleteEventRequest(be.request());
                         threadStart.enable();
                         requestStep(vm, be.thread());
-                        listener.onStep(describe(++counter, be.thread()));
+                        listener.onStep(describe(++counter, be.thread(), listener.wantsSnapshots()));
                     } else if (event instanceof StepEvent se) {
                         vm.eventRequestManager().deleteEventRequest(se.request());
                         requestStep(vm, se.thread());
-                        listener.onStep(describe(++counter, se.thread()));
+                        listener.onStep(describe(++counter, se.thread(), listener.wantsSnapshots()));
                     } else if (event instanceof ThreadStartEvent start) {
                         requestStep(vm, start.thread());
                     } else if (event instanceof VMDeathEvent || event instanceof VMDisconnectEvent) {
@@ -109,7 +111,7 @@ public class TraceEngine {
         step.enable();
     }
 
-    private Step describe(int number, ThreadReference thread) throws IncompatibleThreadStateException {
+    private Step describe(int number, ThreadReference thread, boolean captureValues) throws IncompatibleThreadStateException {
         StackFrame frame = thread.frame(0);
         Location loc = frame.location();
         Map<String, String> locals = new LinkedHashMap<>();
@@ -130,7 +132,9 @@ public class TraceEngine {
         }
         addObjectFields("this", frame.thisObject(), locals, numbers);
         return new Step(number, thread.name(), loc.declaringType().name(), loc.method().name(), loc.lineNumber(),
-                thread.frameCount(), locals, numbers);
+                thread.frameCount(), Collections.unmodifiableMap(new LinkedHashMap<>(locals)),
+                Collections.unmodifiableMap(new LinkedHashMap<>(numbers)),
+                captureValues ? ValueSnapshot.capture(thread) : List.of());
     }
 
     private void addObjectFields(String name, Value value, Map<String, String> locals,
@@ -152,13 +156,23 @@ public class TraceEngine {
     }
 
     private String format(Value value) {
+        return format(value, new HashSet<>(), 0);
+    }
+
+    private String format(Value value, Set<Long> path, int depth) {
         if (value == null) return "null";
-        if (value instanceof StringReference s) return "\"" + s.value() + "\"";
+        if (value instanceof StringReference s) return ValueSnapshot.quote(s.value());
         if (value instanceof ArrayReference arr) {
+            if (!path.add(arr.uniqueID())) return "[cycle]";
+            if (depth >= 8) {
+                path.remove(arr.uniqueID());
+                return "[depth limit]";
+            }
             StringBuilder sb = new StringBuilder("[");
             int n = Math.min(arr.length(), MAX_ELEMENTS);
-            for (int i = 0; i < n; i++) sb.append(i > 0 ? ", " : "").append(format(arr.getValue(i)));
+            for (int i = 0; i < n; i++) sb.append(i > 0 ? ", " : "").append(format(arr.getValue(i), path, depth + 1));
             if (arr.length() > n) sb.append(", ...");
+            path.remove(arr.uniqueID());
             return sb.append("]").toString();
         }
         if (value instanceof ObjectReference o) return o.referenceType().name() + "@" + o.uniqueID();

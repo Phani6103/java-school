@@ -45,4 +45,21 @@ class PlaybackControlTest {
             executor.shutdownNow();
         }
     }
+
+    @Test
+    void pauseDiscardsQueuedLiveSteps() throws Exception {
+        PlaybackControl playback = new PlaybackControl(0);
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        try {
+            playback.next();
+            playback.pause();
+            Future<Boolean> waiting = executor.submit(playback::awaitAdvance);
+            assertThrows(TimeoutException.class, () -> waiting.get(100, TimeUnit.MILLISECONDS));
+            playback.next();
+            assertTrue(waiting.get(1, TimeUnit.SECONDS));
+        } finally {
+            playback.close();
+            executor.shutdownNow();
+        }
+    }
 }
