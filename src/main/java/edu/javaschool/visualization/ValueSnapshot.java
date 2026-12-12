@@ -63,6 +63,7 @@ public record ValueSnapshot(String name, String value, long objectId, List<Value
             }
         }
         String display = object.referenceType().name() + "@" + id;
+        if (object instanceof ArrayReference array) display += " (length " + array.length() + ")";
         if (!path.add(id)) return new ValueSnapshot(name, display + " (cycle)", id, List.of());
         if (depth >= MAX_DEPTH) {
             path.remove(id);
@@ -71,11 +72,12 @@ public record ValueSnapshot(String name, String value, long objectId, List<Value
         List<ValueSnapshot> children = new ArrayList<>();
         if (object instanceof ArrayReference array) {
             int count = Math.min(array.length(), MAX_ITEMS);
-            for (int i = 0; i < count && budget[0] > 0; i++) {
+            int i = 0;
+            for (; i < count && budget[0] > 0; i++) {
                 children.add(capture("[" + i + "]", array.getValue(i), depth + 1, path, budget));
             }
-            if (array.length() > count) {
-                children.add(new ValueSnapshot("...", (array.length() - count) + " more elements", 0, List.of()));
+            if (array.length() > i) {
+                children.add(new ValueSnapshot("...", (array.length() - i) + " more elements not captured", 0, List.of()));
             }
         } else if (expandable(object.referenceType().name())) {
             int count = 0;

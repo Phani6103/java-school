@@ -13,12 +13,15 @@ final class StructureViews {
     private final JTree lists = tree();
     private final JTree trees = tree();
     private final JTree arrays = tree();
+    private final StructureDiagram listDiagram = new StructureDiagram(DiagramModel.Kind.LIST);
+    private final StructureDiagram treeDiagram = new StructureDiagram(DiagramModel.Kind.TREE);
+    private final StructureDiagram arrayDiagram = new StructureDiagram(DiagramModel.Kind.ARRAY);
 
     void addTabs(JTabbedPane tabs) {
         tabs.addTab("Objects", new JScrollPane(objects));
-        tabs.addTab("List", new JScrollPane(lists));
-        tabs.addTab("Tree", new JScrollPane(trees));
-        tabs.addTab("Arrays", new JScrollPane(arrays));
+        tabs.addTab("List", structureTab(listDiagram, lists));
+        tabs.addTab("Tree", structureTab(treeDiagram, trees));
+        tabs.addTab("Arrays", structureTab(arrayDiagram, arrays));
     }
 
     void show(List<ValueSnapshot> values) {
@@ -37,6 +40,16 @@ final class StructureViews {
         set(lists, list, "No ArrayList or linked nodes (with a 'next' field) in the captured stack.");
         set(trees, tree, "No binary tree nodes yet (fields must include 'left' and 'right').");
         set(arrays, array, "No arrays in the captured stack.");
+        listDiagram.showSnapshot(values);
+        treeDiagram.showSnapshot(values);
+        arrayDiagram.showSnapshot(values);
+    }
+
+    private static JTabbedPane structureTab(StructureDiagram diagram, JTree details) {
+        JTabbedPane tabs = new JTabbedPane();
+        tabs.addTab("Diagram", new JScrollPane(diagram));
+        tabs.addTab("Details", new JScrollPane(details));
+        return tabs;
     }
 
     private static void find(ValueSnapshot value, DefaultMutableTreeNode lists, DefaultMutableTreeNode trees,

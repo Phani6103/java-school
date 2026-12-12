@@ -7,7 +7,7 @@
             "request": "launch",
             "mainClass": "edu.javaschool.visualization.LiveTracer",
             "cwd": "${workspaceFolder}",
-            "args": ["--source=${file}", "--play"],
+            "args": ["--source=${file}"],
             "preLaunchTask": "Build Java visualizer"
         }
     ]

@@ -9,7 +9,11 @@
             "options": {
                 "cwd": "${workspaceFolder}"
             },
-            "problemMatcher": []
+            "problemMatcher": [],
+            "inAgents": true,
+            "runOptions": {
+                "runOn": "worktreeCreated"
+            }
         }
     ]
 }

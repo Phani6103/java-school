@@ -99,15 +99,17 @@ show the currently executing thread.
 4. With the Java file active in the editor, click the green **Start Debugging**
    triangle beside that dropdown, or press **F5**. VS Code saves edited files
    before the build. The visualizer compiles the active file into a temporary
-   directory and starts playback automatically.
+   directory and starts paused at the first line. Click **Next** or **Play**
+   when you are ready.
 5. In the **Java School Live Tracer** window:
    - Click **Pause**, then **Previous** or **Next** to inspect recorded steps.
      **Latest** returns to the most recent step. **Play** replays recorded
      steps and then continues the live program; the slider controls its speed.
    - Choose **Objects**, **List**, **Tree**, **Arrays**, **Chart**, or
-     **Output (live)** on the right. Expand nodes using the arrows in each
-     structure view. The Counter has no list or tree, so those views will be
-     empty. Try [LinkedListPlayground.java](src/main/java/edu/javaschool/visualization/LinkedListPlayground.java),
+     **Output (live)** on the right. List, Tree, and Arrays open as diagrams;
+     select **Details** within those tabs for expandable fields. The Counter has
+     no list or tree, so those views will be empty. Try
+     [LinkedListPlayground.java](src/main/java/edu/javaschool/visualization/LinkedListPlayground.java),
      [BinaryTreePlayground.java](src/main/java/edu/javaschool/visualization/BinaryTreePlayground.java),
      or [TwoSum.java](questions/arrays/TwoSum.java) to see the other views.
 
@@ -130,9 +132,11 @@ Tree recognizes `left` and
 `right` fields. Values named `val`, `value`, `item`, `data`, or `key` appear
 in the node label.
 Arrays show indexed elements; standard `ArrayList` and `LinkedList` internals
-can also be inspected in Objects. These are expandable structural views, not
-JavaWiz's animated diagrams; other field names and structure types may not
-appear in List or Tree. Use JavaWiz for configurable data-structure diagrams.
+can also be inspected in Objects. Diagrams show captured nodes, references and
+array cells, with arrows for local references and links. Scroll to see larger
+structures. They are not JavaWiz's animated views, and other field names and
+structure types may not appear in List or Tree. Use JavaWiz for configurable
+data-structure diagrams, flowcharts, and memory views.
 
 The green triangle in **Run and Debug** launches this configuration; the
 ordinary Java run button above `main` runs normally without LiveTracer. If the

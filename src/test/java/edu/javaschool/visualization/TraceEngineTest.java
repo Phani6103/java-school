@@ -118,6 +118,14 @@ class TraceEngineTest {
         TraceEngine.Step tree = treeSteps.stream().filter(s -> hasValue(s.values(), "val", "8")
                 && hasValue(s.values(), "val", "6")).findFirst().orElseThrow();
         TraceEngine.Step array = arraySteps.stream().filter(s -> containsArray(s.values())).findFirst().orElseThrow();
+        DiagramModel listDiagram = DiagramModel.from(list.values(), DiagramModel.Kind.LIST);
+        assertTrue(listDiagram.nodes.values().stream().anyMatch(node -> node.value().equals("3")
+                && node.links().stream().anyMatch(link -> listDiagram.nodes.containsKey(link.target()))));
+        DiagramModel treeDiagram = DiagramModel.from(tree.values(), DiagramModel.Kind.TREE);
+        assertTrue(treeDiagram.nodes.values().stream().anyMatch(node -> node.value().equals("8")
+                && node.links().stream().anyMatch(link -> treeDiagram.nodes.containsKey(link.target()))));
+        assertTrue(DiagramModel.from(array.values(), DiagramModel.Kind.ARRAY).arrays.stream()
+                .anyMatch(row -> row.values().contains("5")));
         SwingUtilities.invokeAndWait(() -> {
             StructureViews views = new StructureViews();
             JTabbedPane tabs = new JTabbedPane();
@@ -149,6 +157,13 @@ class TraceEngineTest {
         TraceEngine.Step step = steps.stream().filter(s -> hasValue(s.values(), "item", "42")
                 && hasValue(s.values(), "item", "7") && hasValue(s.values(), "[0]", "99"))
                 .findFirst().orElseThrow();
+        DiagramModel diagram = DiagramModel.from(step.values(), DiagramModel.Kind.LIST);
+        assertTrue(diagram.nodes.values().stream().anyMatch(node -> node.value().equals("42")
+                && node.links().stream().anyMatch(link -> {
+                    DiagramModel.Node next = diagram.nodes.get(link.target());
+                    return next != null && next.value().equals("7");
+                })));
+        assertTrue(diagram.arrays.stream().anyMatch(row -> row.values().equals(List.of("99"))));
         SwingUtilities.invokeAndWait(() -> {
             StructureViews views = new StructureViews();
             JTabbedPane tabs = new JTabbedPane();
@@ -194,7 +209,8 @@ class TraceEngineTest {
     }
 
     private String tabText(JTabbedPane tabs, int index) {
-        JScrollPane pane = (JScrollPane) tabs.getComponentAt(index);
+        JTabbedPane structure = (JTabbedPane) tabs.getComponentAt(index);
+        JScrollPane pane = (JScrollPane) structure.getComponentAt(1);
         JTree tree = (JTree) pane.getViewport().getView();
         return treeText((TreeNode) tree.getModel().getRoot());
     }
