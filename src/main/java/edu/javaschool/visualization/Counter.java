@@ -15,13 +15,13 @@ public class Counter {
         Counter counter = new Counter();
 
         Thread t1 = new Thread(() -> {
-            for (int i = 0; i < 10000; i++) {
+            for (int i = 0; i < 10; i++) {
                 counter.increment();
             }
         });
 
         Thread t2 = new Thread(() -> {
-            for (int i = 0; i < 10000; i++) {
+            for (int i = 0; i < 10; i++) {
                 counter.increment();
             }
         });

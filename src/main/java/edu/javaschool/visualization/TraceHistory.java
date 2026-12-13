@@ -33,6 +33,34 @@ final class TraceHistory {
     void next() { if (canNext()) index++; }
     void latest() { if (!steps.isEmpty()) index = steps.size() - 1; }
 
+    /** Moves to the retained step with this number; returns false if it is no longer retained. */
+    boolean select(int stepNumber) {
+        for (int i = 0; i < steps.size(); i++) {
+            if (steps.get(i).number() == stepNumber) {
+                index = i;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Selects the retained step whose number is closest to the requested one. */
+    void selectNearest(int stepNumber) {
+        int best = -1;
+        for (int i = 0; i < steps.size(); i++) {
+            if (best < 0 || Math.abs(steps.get(i).number() - stepNumber) < Math.abs(steps.get(best).number() - stepNumber)) {
+                best = i;
+            }
+        }
+        if (best >= 0) index = best;
+    }
+
+    int currentIndex() { return index; }
+
+    List<TraceEngine.Step> all() {
+        return List.copyOf(steps);
+    }
+
     List<TraceEngine.Step> throughCurrent() {
         return List.copyOf(steps.subList(0, index + 1));
     }

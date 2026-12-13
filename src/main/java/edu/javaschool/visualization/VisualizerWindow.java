@@ -29,7 +29,8 @@ final class VisualizerWindow implements TraceEngine.Listener {
     private final TraceEngine engine;
     private final PlaybackControl playback;
     private final TraceHistory history = new TraceHistory(HISTORY_LIMIT);
-    private final ThreadFlowView flow = new ThreadFlowView();
+    private final AnimationPage flow = new AnimationPage();
+    private List<RuntimeEvent> trailingEvents = List.of();
     private final StructureViews structures = new StructureViews();
     private final JTextArea source;
     private final JTextArea output = new JTextArea();
@@ -47,6 +48,7 @@ final class VisualizerWindow implements TraceEngine.Listener {
     private int chartStep = -1;
     private boolean playing;
     private boolean finished;
+    private JFrame frame;
     private long mainThreadId;
     private String mainThreadName;
 
@@ -65,6 +67,11 @@ final class VisualizerWindow implements TraceEngine.Listener {
             source.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 13));
             output.setEditable(false);
             output.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
+            flow.setOnSelect(number -> {
+                pause();
+                history.selectNearest(number);
+                render();
+            });
             JLabel delayValue = new JLabel(speed.getValue() + " ms");
             replayTimer = new Timer(Math.max(1, speed.getValue()), event -> advanceReplay());
             speed.addChangeListener(event -> {
@@ -123,7 +130,7 @@ final class VisualizerWindow implements TraceEngine.Listener {
             top.add(controls, BorderLayout.NORTH);
             top.add(content, BorderLayout.CENTER);
 
-            JFrame frame = new JFrame("Java School Live Tracer - " + target);
+            frame = new JFrame("Java School Live Tracer - " + target);
             frame.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
             frame.addWindowListener(new WindowAdapter() {
                 @Override
@@ -135,11 +142,19 @@ final class VisualizerWindow implements TraceEngine.Listener {
                 }
             });
             frame.setContentPane(top);
-            frame.setSize(1300, 800);
+            frame.setSize(1500, 900);
             frame.setVisible(true);
-            content.setDividerLocation(600);
+            content.setDividerLocation(420);
             updateButtons();
             if (autoPlay) start();
+        });
+    }
+
+    AnimationPage animation() { return flow; }
+
+    void close() {
+        SwingUtilities.invokeLater(() -> {
+            if (frame != null) frame.dispose();
         });
     }
 
@@ -171,6 +186,11 @@ final class VisualizerWindow implements TraceEngine.Listener {
     @Override
     public void onOutput(String text) {
         SwingUtilities.invokeLater(() -> output.append(text));
+    }
+
+    @Override
+    public void onTrailingEvents(List<RuntimeEvent> events) {
+        SwingUtilities.invokeLater(() -> trailingEvents = events);
     }
 
     @Override
@@ -221,8 +241,8 @@ final class VisualizerWindow implements TraceEngine.Listener {
 
     private void render() {
         TraceEngine.Step step = history.current();
-        flow.showSteps(history.throughCurrent(), mainThreadId, mainThreadName, target, lines,
-                finished && !history.canNext(), speed.getValue());
+        flow.show(history.all(), history.currentIndex(), trailingEvents, finished, mainThreadId, mainThreadName,
+                target, lines, speed.getValue());
         vars.setRowCount(0);
         step.locals().forEach((key, value) -> vars.addRow(new Object[]{key, value}));
         structures.show(step.values(), step.threadName());

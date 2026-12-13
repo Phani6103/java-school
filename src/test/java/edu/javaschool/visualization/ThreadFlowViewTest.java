@@ -95,6 +95,11 @@ class ThreadFlowViewTest {
         StringBuilder text = new StringBuilder();
         for (Component component : container.getComponents()) {
             if (component instanceof JLabel label) text.append(label.getText()).append('\n');
+            if (component instanceof JTextArea area) text.append(area.getText()).append('\n');
+            if (component instanceof JComponent child
+                    && child.getBorder() instanceof javax.swing.border.TitledBorder border) {
+                text.append(border.getTitle()).append('\n');
+            }
             if (component instanceof Container child) text.append(componentText(child));
         }
         return text.toString();

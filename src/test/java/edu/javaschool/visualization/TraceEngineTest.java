@@ -89,6 +89,30 @@ class TraceEngineTest {
 
     @Test
     @Timeout(30)
+    void explainsSimplePrintAndAttributesItsOutputToTheLine() throws Exception {
+        List<TraceEngine.Step> steps = new ArrayList<>();
+        List<RuntimeEvent> trailing = new ArrayList<>();
+        StringBuffer output = new StringBuffer();
+        new TraceEngine().run(SimpleCheck1.class.getName(), System.getProperty("java.class.path"),
+                new TraceEngine.Listener() {
+                    public void onStep(TraceEngine.Step step) { steps.add(step); }
+                    public void onOutput(String text) { output.append(text); }
+                    public void onTrailingEvents(List<RuntimeEvent> events) { trailing.addAll(events); }
+                    public void onEnd() { }
+                });
+        List<String> source = Files.readAllLines(Path.of(
+                "src/main/java/edu/javaschool/visualization/SimpleCheck1.java"));
+        assertTrue(output.toString().contains("SimpleCheck1 running"));
+        Story story = Story.build(steps, trailing, true, SimpleCheck1.class.getName(), source);
+        Story.Item line = story.items().stream().filter(Story.Item::isStep).findFirst().orElseThrow();
+        assertEquals("print", line.lesson().id());
+        assertTrue(line.effects().stream().anyMatch(e -> e.kind() == RuntimeEvent.Kind.PRINTED
+                && e.detail().equals("SimpleCheck1 running")), line.effects().toString());
+        assertEquals("SimpleCheck1 running\n", Story.console(story.allEvents(), Integer.MAX_VALUE));
+    }
+
+    @Test
+    @Timeout(30)
     void tracesWorkerThreadsAndObjectFields() throws Exception {
         List<TraceEngine.Step> steps = new ArrayList<>();
         StringBuffer output = new StringBuffer();

@@ -16,8 +16,6 @@ final class ThreadFlowView extends JPanel {
     private static final int CARD_HEIGHT = 48;
     private static final int ROW_HEIGHT = 76;
     private static final int TOP = 35;
-    private static final Color MAIN_COLOR = new Color(46, 103, 169);
-    private static final Color THREAD_COLOR = new Color(42, 131, 104);
     private static final Color SELECTED_COLOR = new Color(202, 111, 21);
 
     record Lane(long id, String name, boolean main) { }
@@ -61,6 +59,7 @@ final class ThreadFlowView extends JPanel {
     private final JLabel lessonRecovery = new JLabel();
     private final JLabel lessonHandle = new JLabel();
     private final JLabel lessonObserve = new JLabel();
+    private java.util.function.IntConsumer onSelect = number -> { };
     private final Timer timer;
     private Flow flow = new Flow(List.of(), List.of(), false, false);
     private FutureLesson.Comparison lastComparison;
@@ -72,9 +71,6 @@ final class ThreadFlowView extends JPanel {
 
     ThreadFlowView() {
         super(new BorderLayout());
-        JLabel explanation = new JLabel("<html><b>Follow the moving dot:</b> the highlighted card is the selected step."
-                + "<br>Arrows show observed order, not task handoffs or completion.</html>");
-        explanation.setBorder(BorderFactory.createEmptyBorder(5, 8, 5, 8));
         lesson.setLayout(new BoxLayout(lesson, BoxLayout.Y_AXIS));
         lesson.setBorder(BorderFactory.createTitledBorder("CompletableFuture comparison (this example)"));
         lesson.add(lessonInput);
@@ -87,7 +83,6 @@ final class ThreadFlowView extends JPanel {
         lesson.add(new JLabel("  Observes either outcome; it preserves it unless the callback throws."));
         lesson.setVisible(false);
         JPanel top = new JPanel(new BorderLayout());
-        top.add(explanation, BorderLayout.NORTH);
         top.add(lesson, BorderLayout.CENTER);
         add(top, BorderLayout.NORTH);
         JScrollPane scroll = new JScrollPane(canvas);
@@ -170,6 +165,10 @@ final class ThreadFlowView extends JPanel {
         timer.stop();
     }
 
+    void setOnSelect(java.util.function.IntConsumer onSelect) {
+        this.onSelect = onSelect;
+    }
+
     private static void setOutcome(JLabel label, String name, FutureLesson.Outcome outcome) {
         String state = switch (outcome.state()) {
             case NOT_VISIBLE -> "NOT VISIBLE";
@@ -219,7 +218,7 @@ final class ThreadFlowView extends JPanel {
                 for (int i = 0; i < flow.lanes().size(); i++) {
                     Lane lane = flow.lanes().get(i);
                     int x = MARGIN + i * LANE_WIDTH;
-                    g.setColor(lane.main() ? MAIN_COLOR : THREAD_COLOR);
+                    g.setColor(Palette.thread(i));
                     g.drawString(lane.main() ? "MAIN THREAD" : "THREAD", x + 6, 19);
                     g.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 12));
                     drawClipped(g, lane.name(), x + 6, 37, CARD_WIDTH - 12);
@@ -239,6 +238,16 @@ final class ThreadFlowView extends JPanel {
         Canvas() {
             setBackground(Color.WHITE);
             setToolTipText("");
+            setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            addMouseListener(new java.awt.event.MouseAdapter() {
+                @Override
+                public void mouseClicked(MouseEvent event) {
+                    int index = (event.getY() - TOP) / ROW_HEIGHT;
+                    if (index >= 0 && index < flow.entries().size() && card(index).contains(event.getPoint())) {
+                        onSelect.accept(flow.entries().get(index).step().number());
+                    }
+                }
+            });
         }
 
         @Override
@@ -293,7 +302,7 @@ final class ThreadFlowView extends JPanel {
             Entry entry = flow.entries().get(index);
             Rectangle box = card(index);
             boolean selected = index == flow.entries().size() - 1;
-            Color color = flow.lanes().get(entry.lane()).main() ? MAIN_COLOR : THREAD_COLOR;
+            Color color = Palette.thread(entry.lane());
             g.setColor(selected ? new Color(255, 242, 216) : new Color(241, 247, 252));
             g.fillRoundRect(box.x, box.y, box.width, box.height, 12, 12);
             g.setColor(selected ? SELECTED_COLOR : color);

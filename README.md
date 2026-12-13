@@ -109,11 +109,35 @@ show the currently executing thread.
      **Latest** returns to the most recent step. **Play** replays recorded
      steps and then continues the live program; the slider controls its speed.
      The delay in milliseconds is shown beside the slider.
-   - The default **Animation** tab shows a lane for the main thread and for
-     each other thread with recorded source steps. Each card is a source line
-     observed by the debugger; the highlighted card is the selected step.
-     During playback, a dot moves to the next recorded step. Scroll to explore
-     earlier steps, and hover over a card to read its full source line.
+   - The default **Animation** tab is one interactive page that works for any
+     program. **Live: step by step** has three parts:
+     - **Live stage**: a lane per thread (each card is an observed source
+       line; the dot moves to the next recorded step), the selected thread's
+       **call stack** (frames slide in when a method is called and out when it
+       returns; dashed grey frames are JDK code such as `FutureTask.run`), and
+       a **console** rebuilt from the `System.out` print calls seen up to the
+       selected step.
+     - **Story**: every step, thread start/end and the end of the program in
+       order. Each step shows its source line and what running it did. **Click
+       a step** (or use Up/Down) to jump the replay there. Steps after the
+       selected one are dimmed.
+     - **Deep dive**: for the selected step, *In short*; **What actually
+       happened** (green, observed: calls with arguments and return values,
+       prints, exceptions and who caught them, thread events); **What this line
+       does** (grey, a general Java explanation of the construct such as
+       printing, threads, executors, `CompletableFuture`, try/catch, loops);
+       what the call stack tells us (for example, that a thread is a pool worker
+       running a `FutureTask`, or that a method is recursing); variables before
+       and after; and the full call stack.
+     **Summary: the whole run** pictures the run: thread lifelines with call,
+     print and exception markers, key moments, a call tree with return values,
+     exceptions (thrown where, caught where), an output timeline, and numeric
+     variables over time. Click any item to jump back to that step. The button
+     shows *(ready)* when the program has finished.
+     **Observed** facts are recorded from the running JVM. **Java concept** text
+     is a built-in explanation of what a construct normally does; it is not
+     measured and it never claims a result. A stop is **before** its line runs,
+     so what a line did is shown from the following stop on that thread.
      Try [ExecutorServiceDemo.java](src/main/java/edu/javaschool/visualization/ExecutorServiceDemo.java)
      to see the main and pool threads. A worker lane appears once a source step
      is recorded for it. The end marker means the trace has ended.
@@ -146,7 +170,15 @@ The animation's arrows mean **next observed source step**. They do not prove
 which thread created a task, that a task completed, or that one thread waited
 for another. Java library and native code are not stepped line by line, and
 thread scheduling can differ between runs. The debugger itself also changes
-timing. Threads that have no recorded user-code step do not appear.
+timing. Threads that have no recorded user-code step do not appear in the
+lanes. Calls are recorded only for your own classes (plus the print calls);
+calls inside `java.*` are not, apart from the JDK frames visible on the call
+stack and exceptions thrown in the JDK that your code catches. At most 60
+events are kept between two stops of a thread, and the call stack keeps its top
+24 frames. Print calls show their text for strings and primitives; `printf` shows
+the format string only. Bytecode, JIT and garbage-collector activity are not
+observed. The console in the Animation tab is rebuilt from print calls, so it
+can differ from the **Output (live)** tab, which shows the real process output.
 
 **Previous is replay, not reverse execution**: it displays recorded values and
 does not undo code, output, or external effects. The debuggee remains at its
