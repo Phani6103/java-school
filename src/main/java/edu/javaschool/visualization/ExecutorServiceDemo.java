@@ -48,25 +48,28 @@ public class ExecutorServiceDemo {
         CompletableFuture<String> failedTask =
                 CompletableFuture.failedFuture(new IllegalArgumentException("Invalid input"));
 
-        String recovered = failedTask.exceptionally(error -> {
+        CompletableFuture<String> recoveryStage = failedTask.exceptionally(error -> {
             System.out.println("exceptionally() saw: " + error.getMessage());
             return "Fallback value";
-        }).join();
+        });
+        String recovered = recoveryStage.join();
         System.out.println("exceptionally() recovers with a fallback: " + recovered);
 
-        String handled = failedTask.handle((value, error) -> {
+        CompletableFuture<String> handleStage = failedTask.handle((value, error) -> {
             if (error != null) {
                 System.out.println("handle() saw: " + error.getMessage());
                 return "Handled failure";
             }
             return value;
-        }).join();
+        });
+        String handled = handleStage.join();
         System.out.println("handle() returns a value for either outcome: " + handled);
 
+        CompletableFuture<String> observedStage = failedTask.whenComplete((value, error) ->
+                System.out.println("whenComplete() observes failure: " + error.getMessage())
+        );
         try {
-            failedTask.whenComplete((value, error) ->
-                    System.out.println("whenComplete() observes failure: " + error.getMessage())
-            ).join();
+            observedStage.join();
         } catch (CompletionException error) {
             System.out.println("whenComplete() does not recover; the future still failed: "
                     + error.getCause().getMessage());

@@ -329,6 +329,27 @@ class TraceEngineTest {
 
     @Test
     @Timeout(30)
+    void comparesActualFutureOutcomesAsTheExampleRuns() throws Exception {
+        List<FutureLesson.Comparison> comparisons = capture(ExecutorServiceDemo.class).stream()
+                .flatMap(step -> FutureLesson.from(ExecutorServiceDemo.class.getName(), step.values()).stream())
+                .toList();
+        assertTrue(comparisons.stream().anyMatch(value -> value.input().state() == FutureLesson.State.FAILED
+                && value.exceptionally().state() == FutureLesson.State.NOT_VISIBLE));
+        assertTrue(comparisons.stream().anyMatch(value ->
+                value.exceptionally().equals(new FutureLesson.Outcome(FutureLesson.State.SUCCEEDED, "\"Fallback value\""))
+                && value.handle().state() == FutureLesson.State.NOT_VISIBLE));
+        assertTrue(comparisons.stream().anyMatch(value ->
+                value.handle().equals(new FutureLesson.Outcome(FutureLesson.State.SUCCEEDED, "\"Handled failure\""))
+                && value.whenComplete().state() == FutureLesson.State.NOT_VISIBLE));
+        assertTrue(comparisons.stream().anyMatch(value ->
+                value.input().state() == FutureLesson.State.FAILED
+                && value.exceptionally().state() == FutureLesson.State.SUCCEEDED
+                && value.handle().state() == FutureLesson.State.SUCCEEDED
+                && value.whenComplete().state() == FutureLesson.State.FAILED));
+    }
+
+    @Test
+    @Timeout(30)
     void capturesOtherLocalsBeforeADeepObjectUsesTheSnapshotBudget() throws Exception {
         TraceEngine.Step step = capture(SnapshotBudgetExample.class).stream()
                 .filter(s -> s.values().stream().anyMatch(value ->

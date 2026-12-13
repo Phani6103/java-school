@@ -117,6 +117,14 @@ show the currently executing thread.
      Try [ExecutorServiceDemo.java](src/main/java/edu/javaschool/visualization/ExecutorServiceDemo.java)
      to see the main and pool threads. A worker lane appears once a source step
      is recorded for it. The end marker means the trace has ended.
+     In its CompletableFuture error-handling section, a comparison appears
+     above the lanes: all three handlers receive the same failed input.
+     `exceptionally` and `handle` return replacement values; `whenComplete`
+     observes the error and, in this example, the result stays failed. The
+     displayed states come from the selected snapshot and update during replay.
+     This comparison is specific to the example, not a general detector for
+     arbitrary CompletableFuture chains. A missing or truncated snapshot is
+     shown as not visible or unknown, not as success or failure.
    - **Variables** shows locals at the selected step. **Memory** shows object
      and array references; an `@400` or `#400` label is an object identity in
      that debug session, not a variable value or number of threads. The other

@@ -64,6 +64,42 @@ class ThreadFlowViewTest {
         }
     }
 
+    @Test
+    void showsTheExampleComparisonAndRevertsItWhenReplaying() throws Exception {
+        String target = "edu.javaschool.visualization.ExecutorServiceDemo";
+        ValueSnapshot input = new ValueSnapshot("demonstrateCompletableFutureErrorHandling: failedTask",
+                "java.util.concurrent.CompletableFuture@1", 1,
+                List.of(new ValueSnapshot("result", "java.util.concurrent.CompletableFuture$AltResult@2", 2,
+                        List.of(new ValueSnapshot("ex", "java.lang.IllegalArgumentException@3", 3, List.of())))));
+        ValueSnapshot recovery = new ValueSnapshot("demonstrateCompletableFutureErrorHandling: recoveryStage",
+                "java.util.concurrent.CompletableFuture@4", 4,
+                List.of(new ValueSnapshot("result", "\"Fallback value\"", 5, List.of())));
+        TraceEngine.Step start = new TraceEngine.Step(1, 10, "main", target, "lesson", 1, 1,
+                Map.of(), Map.of(), List.of(input));
+        TraceEngine.Step completed = new TraceEngine.Step(2, 10, "main", target, "lesson", 2, 1,
+                Map.of(), Map.of(), List.of(input, recovery));
+        SwingUtilities.invokeAndWait(() -> {
+            ThreadFlowView flow = new ThreadFlowView();
+            try {
+                flow.showSteps(List.of(start, completed), 10, "main", target, List.of("start", "finish"), false, 0);
+                assertTrue(componentText(flow).contains("exceptionally  ->  SUCCESS  \"Fallback value\""));
+                flow.showSteps(List.of(start), 10, "main", target, List.of("start", "finish"), false, 0);
+                assertTrue(componentText(flow).contains("exceptionally  ->  NOT VISIBLE"));
+            } finally {
+                flow.stop();
+            }
+        });
+    }
+
+    private String componentText(Container container) {
+        StringBuilder text = new StringBuilder();
+        for (Component component : container.getComponents()) {
+            if (component instanceof JLabel label) text.append(label.getText()).append('\n');
+            if (component instanceof Container child) text.append(componentText(child));
+        }
+        return text.toString();
+    }
+
     private TraceEngine.Step step(int number, long thread, String name, int line) {
         return new TraceEngine.Step(number, thread, name, "Example", "main", line, 1,
                 Map.of(), Map.of(), List.of());

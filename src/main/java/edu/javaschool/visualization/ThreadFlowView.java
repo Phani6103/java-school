@@ -56,8 +56,14 @@ final class ThreadFlowView extends JPanel {
 
     private final Canvas canvas = new Canvas();
     private final LaneHeader header = new LaneHeader();
+    private final JPanel lesson = new JPanel();
+    private final JLabel lessonInput = new JLabel();
+    private final JLabel lessonRecovery = new JLabel();
+    private final JLabel lessonHandle = new JLabel();
+    private final JLabel lessonObserve = new JLabel();
     private final Timer timer;
     private Flow flow = new Flow(List.of(), List.of(), false, false);
+    private FutureLesson.Comparison lastComparison;
     private Point from;
     private Point to;
     private long animationStart;
@@ -69,7 +75,21 @@ final class ThreadFlowView extends JPanel {
         JLabel explanation = new JLabel("<html><b>Follow the moving dot:</b> the highlighted card is the selected step."
                 + "<br>Arrows show observed order, not task handoffs or completion.</html>");
         explanation.setBorder(BorderFactory.createEmptyBorder(5, 8, 5, 8));
-        add(explanation, BorderLayout.NORTH);
+        lesson.setLayout(new BoxLayout(lesson, BoxLayout.Y_AXIS));
+        lesson.setBorder(BorderFactory.createTitledBorder("CompletableFuture comparison (this example)"));
+        lesson.add(lessonInput);
+        lesson.add(new JLabel("  Each branch starts from the same input; they are not chained."));
+        lesson.add(lessonRecovery);
+        lesson.add(new JLabel("  On failure, return a fallback; on success, this callback is skipped."));
+        lesson.add(lessonHandle);
+        lesson.add(new JLabel("  Receives value or error; its return value becomes the new result."));
+        lesson.add(lessonObserve);
+        lesson.add(new JLabel("  Observes either outcome; it preserves it unless the callback throws."));
+        lesson.setVisible(false);
+        JPanel top = new JPanel(new BorderLayout());
+        top.add(explanation, BorderLayout.NORTH);
+        top.add(lesson, BorderLayout.CENTER);
+        add(top, BorderLayout.NORTH);
         JScrollPane scroll = new JScrollPane(canvas);
         scroll.setColumnHeaderView(header);
         scroll.getVerticalScrollBar().setUnitIncrement(24);
@@ -79,7 +99,10 @@ final class ThreadFlowView extends JPanel {
 
     private void advanceAnimation() {
         progress = Math.min(1, (System.nanoTime() - animationStart) / (animationMillis * 1_000_000.0));
-        if (progress >= 1) timer.stop();
+        if (progress >= 1) {
+            timer.stop();
+            clearLessonHighlights();
+        }
         canvas.repaint();
     }
 
@@ -88,6 +111,18 @@ final class ThreadFlowView extends JPanel {
         int previous = flow.entries().isEmpty() ? -1 : flow.entries().getLast().step().number();
         boolean wasEnded = flow.ended();
         flow = Flow.from(steps, mainId, mainName, target, source, ended);
+        var comparison = steps.isEmpty() ? java.util.Optional.<FutureLesson.Comparison>empty()
+                : FutureLesson.from(target, steps.getLast().values());
+        lesson.setVisible(comparison.isPresent());
+        comparison.ifPresent(value -> {
+            setOutcome(lessonInput, "Shared input", value.input());
+            setOutcome(lessonRecovery, "exceptionally", value.exceptionally());
+            setOutcome(lessonHandle, "handle", value.handle());
+            setOutcome(lessonObserve, "whenComplete", value.whenComplete());
+        });
+        clearLessonHighlights();
+        FutureLesson.Comparison priorComparison = lastComparison;
+        lastComparison = comparison.orElse(null);
         int width = Math.max(540, MARGIN * 2 + flow.lanes().size() * LANE_WIDTH);
         int height = Math.max(190, TOP + flow.entries().size() * ROW_HEIGHT + (ended ? 80 : 35));
         canvas.setPreferredSize(new Dimension(width, height));
@@ -111,6 +146,12 @@ final class ThreadFlowView extends JPanel {
                     animationMillis = Math.min(300, Math.max(50, delayMillis / 2));
                     animationStart = System.nanoTime();
                     progress = 0;
+                    if (priorComparison != null && lastComparison != null) {
+                        highlightChanged(lessonInput, priorComparison.input(), lastComparison.input());
+                        highlightChanged(lessonRecovery, priorComparison.exceptionally(), lastComparison.exceptionally());
+                        highlightChanged(lessonHandle, priorComparison.handle(), lastComparison.handle());
+                        highlightChanged(lessonObserve, priorComparison.whenComplete(), lastComparison.whenComplete());
+                    }
                     timer.start();
                 }
                 Rectangle selected = card(currentIndex);
@@ -127,6 +168,37 @@ final class ThreadFlowView extends JPanel {
 
     void stop() {
         timer.stop();
+    }
+
+    private static void setOutcome(JLabel label, String name, FutureLesson.Outcome outcome) {
+        String state = switch (outcome.state()) {
+            case NOT_VISIBLE -> "NOT VISIBLE";
+            case PENDING -> "PENDING";
+            case SUCCEEDED -> "SUCCESS";
+            case FAILED -> "FAILED";
+            case UNAVAILABLE -> "UNKNOWN";
+        };
+        label.setText(name + "  ->  " + state + "  " + outcome.detail());
+        label.setToolTipText(label.getText());
+        label.setForeground(switch (outcome.state()) {
+            case SUCCEEDED -> new Color(25, 112, 71);
+            case FAILED -> new Color(162, 46, 39);
+            default -> Color.DARK_GRAY;
+        });
+    }
+
+    private static void highlightChanged(JLabel label, FutureLesson.Outcome before, FutureLesson.Outcome after) {
+        if (!before.equals(after)) {
+            label.setOpaque(true);
+            label.setBackground(new Color(255, 232, 174));
+        }
+    }
+
+    private void clearLessonHighlights() {
+        for (JLabel label : List.of(lessonInput, lessonRecovery, lessonHandle, lessonObserve)) {
+            label.setOpaque(false);
+            label.repaint();
+        }
     }
 
     private Rectangle card(int index) {
