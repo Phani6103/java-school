@@ -1,5 +1,8 @@
 {
-    "java.debug.settings.onBuildFailureProceed": false,
+    "java.debug.settings.onBuildFailureProceed": true,
     "java.configuration.updateBuildConfiguration": "automatic",
-    "task.saveBeforeRun": "always"
+    "task.saveBeforeRun": "always",
+    // "editor.quickSuggestions": false,
+    // "editor.suggestOnTriggerCharacters": false,
+    // "editor.inlineSuggest.enabled": false
 }

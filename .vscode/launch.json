@@ -3,6 +3,13 @@
     "configurations": [
         {
             "type": "java",
+            "name": "Optional",
+            "request": "launch",
+            "mainClass": "edu.javaschool.visualization.Optional",
+            "projectName": "edu.javaschool-core_concepts"
+        },
+        {
+            "type": "java",
             "name": "ExecutorServiceDemo",
             "request": "launch",
             "mainClass": "edu.javaschool.visualization.ExecutorServiceDemo",
